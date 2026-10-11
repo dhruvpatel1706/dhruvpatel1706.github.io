@@ -4,33 +4,51 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Reproducing induction heads in GPT-2, and the bug I caught in my own v0.1 · Dhruv Patel</title>
-<meta name="description" content="I shipped a prefix-matching score, then realized my formula was off by one. Here's the math, how I caught it, why publishing the wrong result would have been worse than publishing nothing, and what the corrected run shows on real GPT-2.">
+<meta name="description" content="I reproduced induction heads in GPT-2 small, found an off-by-one in my own v0.1 scoring, and fixed it with a regression test.">
+<link rel="canonical" href="https://dhruvpatel1706.github.io/writing/induction-heads.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Reproducing induction heads in GPT-2, and the bug I caught in my own v0.1">
+<meta property="og:description" content="I shipped a prefix-matching score, then realized my formula was off by one. Here's the math, how I caught it, why publishing the wrong result would have been worse than publishing nothing, and what the corrected run shows on real GPT-2.">
+<meta property="og:url" content="https://dhruvpatel1706.github.io/writing/induction-heads.html">
+<meta property="og:image" content="https://dhruvpatel1706.github.io/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="article:published_time" content="2026-04-23">
+<meta property="article:author" content="https://dhruvpatel1706.github.io/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Reproducing induction heads in GPT-2, and the bug I caught in my own v0.1">
+<meta name="twitter:description" content="I shipped a prefix-matching score, then realized my formula was off by one. Here's the math, how I caught it, why publishing the wrong result would have been worse than publishing nothing, and what the corrected run shows on real GPT-2.">
+<meta name="twitter:image" content="https://dhruvpatel1706.github.io/assets/og.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://api.fontshare.com" crossorigin>
-<link href="https://api.fontshare.com/v2/css?f[]=clash-display@400,500,600,700&f[]=satoshi@300,400,500,700&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>document.documentElement.classList.add("js");try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="essay.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90' font-family='serif' fill='%23d4a853'%3ED%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 </head>
 <body>
+<div class="grain" aria-hidden="true"></div>
 
 <div class="bg-grid" aria-hidden="true"></div>
 <div class="bg-gradient" aria-hidden="true"></div>
 
-<div class="topbar">
-    <div class="topbar-inner">
-        <a href="../index.html" class="topbar-back">Dhruv Patel</a>
-        <span style="color:var(--text-tertiary);">writing / induction-heads</span>
-    </div>
-</div>
+<header class="topbar">
+    <nav class="topbar-inner" aria-label="Site">
+        <a href="../" class="topbar-back">Dhruv Patel</a>
+        <span style="color:var(--muted);">writing / induction-heads</span>
+    </nav>
+</header>
 
+<main>
 <article class="article">
     <div class="article-eyebrow">interpretability</div>
     <h1 class="article-title">Reproducing induction heads in GPT-2, and the <em>bug</em> I caught in my own v0.1</h1>
     <div class="article-meta">
         <span>2026-04-23</span>
         <span class="dot"></span>
-        <span>11 min read</span>
+        <span>6 min read</span>
         <span class="dot"></span>
         <span>mech-interp-starter · v0.2</span>
     </div>
@@ -38,7 +56,7 @@
     <div class="article-body">
         <p>I wanted to do one end-to-end mechanistic-interpretability project that one person could verify from scratch, no <a href="https://transformer-circuits.pub/" target="_blank" rel="noopener">Transformer Circuits</a> mystique, no 2000-line frameworks, just a published finding I could reproduce with paper, pencil, and about 300 lines of numpy. I picked the <strong>induction-head result</strong> from Olsson et al. (Anthropic, 2022): the observation that small transformers develop specific attention heads that implement an in-context-copying circuit, and that ablating those heads tanks in-context learning.</p>
 
-        <p>I shipped v0.1 of <code>mech-interp-starter</code>. The README said I had recovered 5/5 of GPT-2 small's published induction heads. Two hours later, I realized my scoring formula was off by one. This post is the math, the bug, why I'm glad I caught it before anyone looked, and what the corrected v0.2 run actually shows.</p>
+        <p>I shipped v0.1 of <code>mech-interp-starter</code>. The README said I had recovered 5/5 of the commonly cited GPT-2 small induction heads. Less than an hour later, I realized my scoring formula was off by one. This post is the math, the bug, why I'm glad I caught it before anyone looked, and what the corrected v0.2 run actually shows.</p>
 
         <h2>The setup</h2>
 
@@ -85,13 +103,13 @@ key_positions   = query_positions - N</code></pre>
 
         <p>I went back to the paper. Quote from Olsson et al.:</p>
 
-        <blockquote>For each token X<sub>i</sub> in the second copy, the prefix matching score is computed as the attention paid by that token to X<sub>i+1</sub> in the first copy.</blockquote>
+        <blockquote>That is, it attends to the token which induction would suggest comes next. [...] In other words, induction heads are any heads that empirically increase the likelihood of [B] given [A][B]...[A] when shown a repeated sequence of completely random tokens.</blockquote>
 
-        <p>X<sub>i+1</sub>, not X<sub>i</sub>. In 0-indexed terms, query at position <code>N + k</code> should attend to position <code>k + 1</code>, i.e., <code>q - N + 1</code>. My code used <code>q - N</code>. Off by one, exactly as I'd started to suspect.</p>
+        <p>[B], the token that came next, not the earlier copy of [A]. In 0-indexed terms, query at position <code>N + k</code> should attend to position <code>k + 1</code>, i.e., <code>q - N + 1</code>. My code used <code>q - N</code>. Off by one, exactly as I'd started to suspect.</p>
 
         <h2>What the corrected run shows</h2>
 
-        <p>Published induction heads in GPT-2 small, per multiple Transformer Circuits posts: <code>L5H1</code>, <code>L5H5</code>, <code>L6H9</code>, <code>L7H2</code>, <code>L7H10</code>. Running v0.2 with the corrected formula, <code>n_trials=10</code>, <code>seed=0</code>:</p>
+        <p>The five heads most widely cited as GPT-2 small induction heads in follow-up interpretability work: <code>L5H1</code>, <code>L5H5</code>, <code>L6H9</code>, <code>L7H2</code>, <code>L7H10</code>. Running v0.2 with the corrected formula, <code>n_trials=10</code>, <code>seed=0</code>:</p>
 
         <pre><code>             gpt2, prefix-matching top 10
 ┏━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━┓
@@ -111,7 +129,7 @@ key_positions   = query_positions - N</code></pre>
 
 recovered 5/5 published induction heads in top-10.</code></pre>
 
-        <p>All five published heads in the <em>top five slots</em>, each scoring above 0.81. The gap between rank 5 (0.81) and rank 6 (0.54) is wide enough that the signal isn't ambiguous.</p>
+        <p>All five of those heads land in the <em>top five slots</em>, each scoring above 0.81. The gap between rank 5 (0.81) and rank 6 (0.55) is wide enough that the signal isn't ambiguous.</p>
 
         <h2>The causal check: ablation</h2>
 
@@ -119,58 +137,56 @@ recovered 5/5 published induction heads in top-10.</code></pre>
 
         <p>v0.2 ships a context manager that hooks the attention-output projection and zeroes the per-head slice of its input before projection, which is equivalent to removing that head's contribution to the residual stream. ICL loss = cross-entropy on predicting tokens in the second copy (the half where in-context learning kicks in).</p>
 
-        <p>Zeroing the five published induction heads vs a matched null set of non-induction heads at similar layers:</p>
+        <p>Zeroing those five induction heads vs a matched null set of five non-induction heads from mid-to-late layers:</p>
 
         <table>
             <thead><tr><th>Ablation set</th><th>Baseline ICL loss</th><th>Ablated ICL loss</th><th>Δ</th></tr></thead>
             <tbody>
                 <tr>
-                    <td>L5H1, L5H5, L6H9, L7H2, L7H10 (published induction)</td>
+                    <td>L5H1, L5H5, L6H9, L7H2, L7H10 (widely cited induction heads)</td>
                     <td>0.7144</td>
                     <td>5.3056</td>
-                    <td><strong style="color:var(--accent-bright);">+642.7%</strong></td>
+                    <td><strong style="color:var(--accent);">+642.7%</strong></td>
                 </tr>
                 <tr>
                     <td>L8H0, L8H3, L9H0, L9H2, L11H0 (matched null)</td>
                     <td>0.7144</td>
                     <td>0.9126</td>
-                    <td><strong style="color:var(--text-secondary);">+27.7%</strong></td>
+                    <td><strong style="color:var(--text-2);">+27.7%</strong></td>
                 </tr>
             </tbody>
         </table>
 
-        <p>A <strong>23× gap</strong> in loss increase. Ablating the induction-head set collapses in-context learning entirely; ablating five random mid-layer heads produces a modest bump consistent with "any five heads contribute something." This is the specific claim the paper makes: these heads are causally responsible for ICL, not just correlated with it.</p>
+        <p>A <strong>23× gap</strong> in loss increase. Ablating the induction-head set sharply degrades in-context learning; ablating five hand-picked non-induction heads from layers 8 to 11 produces a modest bump consistent with "any five heads contribute something." Olsson et al. ran this kind of causal check on small models, both attention-only and with MLPs. My run points the same way for these GPT-2 heads.</p>
 
-        <p>Note one sharp caveat: I initially tried the null ablation on early layers (L0, L1, L2). Those produced +553% loss, not because those heads are doing the same thing as induction heads, but because early-layer attention is a prerequisite (the "previous-token heads" that load the keys). Using early-layer ablation as a null is a wrong null. The mid-to-late-layer null (L8, L9, L11) gives the clean comparison.</p>
+        <p>One caveat on the null set. Early-layer heads (L0 to L2) would make a bad null: they include previous-token heads that the induction circuit depends on, so ablating them would also raise ICL loss, for a different reason. That is why I took the null heads from L8, L9, and L11.</p>
 
         <h2>What I learned about how to ship this kind of work</h2>
 
-        <p>The bug was cheap to fix and expensive to have shipped un-caught. The tests didn't save me, they <em>hid</em> the bug because I'd written them against the wrong spec. What saved me was trying to explain the math to someone else (the README's imagined reader) and noticing my prose disagreed with my code.</p>
+        <p>The fix itself was small. My tests had <em>hidden</em> the bug, because I'd written them against the wrong spec. What saved me was trying to explain the math to someone else (the README's imagined reader) and noticing my prose disagreed with my code.</p>
 
-        <p class="pullquote">Writing about code has higher fidelity than testing code. Tests check your code against itself; prose checks your code against <em>the world</em>.</p>
-
-        <p>Three rules I've internalized from this:</p>
+        <p>What I do differently now:</p>
 
         <ol>
             <li><strong>Write the docstring before shipping the claim.</strong> If I can't rederive the formula from the paper in my own prose without looking at my code, my code might be right by accident.</li>
             <li><strong>Ship a regression-guard test specifically for the wrong version.</strong> <code>test_off_by_one_regression_target_q_minus_n</code> feeds attention concentrated on the v0.1 target (<code>q - N</code>) and verifies the score is zero. If anyone ever reverts the formula, that test fails loudly.</li>
-            <li><strong>Log the bug transparently.</strong> v0.2's README and commit message say "v0.1 was wrong, here's how, here's the fix." That's not a weakness to hide; it's the strongest credibility signal a portfolio project can emit. Reviewers who matter know that everyone ships bugs; what they're looking at is how you caught and corrected yours.</li>
+            <li><strong>Log the bug in the open.</strong> The v0.2 commit message and the README changelog both say that v0.1 used <code>q - N</code> as the target and that the correct target is <code>q - N + 1</code>. Anyone reading the repo history can see what changed and why.</li>
         </ol>
 
         <h2>Caveats I'm not papering over</h2>
 
         <ul>
-            <li><strong>One model.</strong> GPT-2 small. The published induction heads for Pythia, Gemma, and Llama are different; the framework generalizes but the specific head list doesn't.</li>
-            <li><strong>Direct OV contribution only.</strong> The copying score I ship alongside prefix-matching measures <code>W_U @ W_OV @ W_E</code>. It ignores layer-norm and downstream composition. v0.3 will compute the <em>effective</em> OV through LN; the paper notes this doesn't change rankings at small scale but it does change the absolute numbers.</li>
-            <li><strong>Static seed.</strong> All artifacts at <code>seed=0</code>, <code>n_trials=10</code>. Scores shift a few percent across seeds; rankings are stable.</li>
+            <li><strong>One model.</strong> GPT-2 small. Pythia, Gemma, and Llama will have their own induction heads, so this head list won't carry over. Pythia also unties the unembedding from the embedding, which GPT-2 doesn't, so the copying score would need small updates.</li>
+            <li><strong>Direct OV contribution only.</strong> The copying score I ship alongside prefix-matching measures <code>W_U @ W_OV @ W_E</code>. It ignores layer-norm and downstream composition. v0.3 will compute the <em>effective</em> OV through LN. Accounting for layer norm and downstream composition would likely shift the rankings somewhat, along with the absolute numbers.</li>
+            <li><strong>Static seed.</strong> All artifacts at <code>seed=0</code> (10 trials for prefix-matching, 20 for ablation). I haven't committed a multi-seed run yet, so I can't say how much the scores or rankings move across seeds.</li>
             <li><strong>Small <code>N</code> (32).</strong> The ICL effect grows with longer contexts. v0.3 will sweep <code>N</code> to reproduce the paper's phase-transition plot.</li>
         </ul>
 
         <h2>What's next</h2>
 
-        <p>v0.3's roadmap: effective OV through layer norm, sweep <code>N</code> for the phase-transition plot, extend to Pythia-160M and Gemma-2-2B. v0.5 starts on SAE feature extraction, the standard next rung of interp work and the one most likely to have a v0.1 bug lurking in it, so I'm holding it for last.</p>
+        <p>v0.3's roadmap: effective OV through layer norm and a sweep over <code>N</code> for the phase-transition plot. v0.4 extends to Pythia-160M and Gemma-2-2B. v0.5 starts on SAE feature extraction, the standard next rung of interp work and the one most likely to have a v0.1 bug lurking in it, so I'm holding it for last.</p>
 
-        <p>The full code, the three committed run artifacts (prefix-matching, copying, ablation), and the regression-guard test are in the repo. The README says "recovered 5/5 published heads" and the artifact underneath it is real.</p>
+        <p>The full code, the three committed run artifacts (prefix-matching, copying, ablation), and the regression-guard test are in the repo. The README's 5/5 claim now comes from a committed run, <code>artifacts/gpt2_prefix_matching.txt</code>.</p>
 
         <div class="related">
             <div class="related-label">Related</div>
@@ -179,10 +195,11 @@ recovered 5/5 published induction heads in top-10.</code></pre>
 
         <div class="article-footer">
             <div>© 2026 Dhruv Patel</div>
-            <div><a href="judge-calibration.html">Next essay →</a></div>
+            <div><a href="judge-calibration.html">Next essay <span aria-hidden="true">→</span></a></div>
         </div>
     </div>
 </article>
+</main>
 
 </body>
 </html>

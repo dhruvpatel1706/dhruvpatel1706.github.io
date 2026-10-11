@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The story behind Fifty Tokens of Signal · Dhruv Patel</title>
+<meta name="description" content="How I audited five abuse benchmarks (109,698 posts) and found that 50 tokens keep about 89 to 95% of macro-F1.">
+<link rel="canonical" href="https://dhruvpatel1706.github.io/writing/woah-paper.html">
+<meta property="og:url" content="https://dhruvpatel1706.github.io/writing/woah-paper.html">
+<meta name="author" content="Dhruv Patel">
+<meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f5f2ec" media="(prefers-color-scheme: light)">
+<meta property="og:type" content="article">
+<meta property="article:published_time" content="2026-10-11">
+<meta property="article:author" content="https://dhruvpatel1706.github.io/">
+<meta property="og:title" content="The story behind Fifty Tokens of Signal · Dhruv Patel">
+<meta property="og:description" content="How I audited five abuse benchmarks (109,698 posts) and found that 50 tokens keep about 89 to 95% of macro-F1.">
+<meta property="og:image" content="https://dhruvpatel1706.github.io/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The story behind Fifty Tokens of Signal · Dhruv Patel">
+<meta name="twitter:description" content="How I audited five abuse benchmarks (109,698 posts) and found that 50 tokens keep about 89 to 95% of macro-F1.">
+<meta name="twitter:image" content="https://dhruvpatel1706.github.io/assets/og.png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>document.documentElement.classList.add("js");try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="essay.css">
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<header class="topbar"><nav class="topbar-inner" aria-label="Site"><a href="../" class="topbar-back">Dhruv Patel</a><span>writing / woah-paper</span></nav></header>
+<main>
+<article class="article">
+  <div class="article-eyebrow">research &middot; WOAH 2026 at EMNLP</div>
+  <h1 class="article-title">The story behind <em>Fifty Tokens of Signal</em></h1>
+  <div class="article-meta"><span>2026-10-11</span><span class="dot"></span><span>5 min read</span><span class="dot"></span><a href="https://github.com/dhruvpatel1706/abuse-audit">abuse-audit on GitHub</a></div>
+  <div class="article-body">
+  <h2>Why I went looking</h2>
+<p>The Workshop on Online Abuse and Harms turned ten this year, and over that decade a standard habit grew up: train on one public hate-speech corpus, report a macro-F1, and sometimes test on a second corpus to show the model generalizes. That habit rests on three quiet assumptions. The datasets are independent of each other. A high score means the model learned something about abuse. And when a model fails on another dataset, the cause gets filed under distribution shift.</p>
+<p>I wanted to test those assumptions instead of taking them on faith. I took five of the most widely used English benchmarks (Davidson, DynaHate, HateXplain, TweetEval-Hate and the Stormfront forum corpus), 109,698 posts in all, mapped each to one binary label and one text format, and measured four things on the same footing: duplication across datasets, train/test leakage, how much of a model&#x27;s score comes from a handful of words, and whether labels agree when the same text shows up in two places. I kept the methods simple on purpose (MinHash for near-duplicates, TF-IDF with logistic regression for classification, all on a laptop CPU) so the findings would reflect the data, not a particular large model.</p>
+<h2>What I found, and what surprised me</h2>
+<p>I went in expecting contamination: that these corpora share a lot of text and that the overlap was quietly inflating results. That hypothesis did not hold. Across 108,946 unique texts I found only 17 near-duplicate pairs at Jaccard ≥ 0.8 that cross dataset lines, and 5 of those are exact copies. Leakage between train and test splits inside a dataset is real (9.8% of the TweetEval test set), but removing the leaked items moved macro-F1 by at most 0.012 for the linear model, and by amounts within noise of zero for a fine-tuned distilBERT on the two corpora with official splits.</p>
+<p>The hygiene problems the field polices hardest were small here; where the signal lives and how labels are defined were not.</p>
+<p>The first is where the signal lives. I trained a model restricted to the 50 words most associated with the label in each dataset and compared it to the full model. On every dataset, those 50 tokens kept roughly 89 to 95% of the full model&#x27;s macro-F1. The top tokens are slurs, identity terms and a few topical keywords. The obvious pushback is that this is a bag-of-words artifact, so I fine-tuned distilBERT on posts with every word outside those 50 deleted. It still kept 81 to 92% of its full-text score across all five datasets, lowest on DynaHate, the one corpus built adversarially to defeat surface cues. A roberta-base check, roughly twice the size, kept the same ordering. Even on an implicit-hate corpus, written to convey hate without overt slurs, the 50-token linear model kept 91.5% of full macro-F1; the words simply shifted from slurs to identity and topical terms.</p>
+<p>The second is that the datasets do not agree on what abuse is. Where the same or nearly the same text appears in two corpora, I checked whether both gave it the same binary label. At a loose near-duplicate cutoff, 103 of 212 shared texts (48.6%) are in conflict. At that cutoff, though, many matches share a profane skeleton rather than identical wording. At the strict cutoff the clean sample shrinks to 18 items, 10 of them in conflict, and most of that traces to one design choice: my binary mapping counts Davidson&#x27;s broad offensive class as abuse, while the hate-specific corpora would not. When I held the near-duplicate graph fixed and moved the offensive class to the negative side in the two corpora that have one, the strict conflict rate fell from 55.6% to 22.2%.</p>
+<p>What surprised me most was the loose cutoff. A stricter mapping there did not make the disagreement go away; it moved it. Going to the Davidson-only remap, 42 texts stopped conflicting while 57 started, and 27 of those 57 kept their own label and flipped only because a neighbor&#x27;s label changed. Two of the six distinct conflicting texts were not about severity at all: one was a self-directed post with no target group, and one was reclaimed in-group usage. The corpora were splitting on target and speaker stance, not only on how bad a word is.</p>
+<p>Transfer was poor too: mean in-dataset macro-F1 was 0.738 against 0.537 cross-dataset, a 0.20 gap that is not leakage, though my design can&#x27;t say how much of it is definition and how much is distribution.</p>
+<h2>What it means if you build abuse classifiers</h2>
+<p>For these five benchmarks, the evidence points more toward the definition of the task than toward data hygiene. For a standard linear baseline, a leaderboard number on one of these corpora mostly certifies that the model learned that corpus&#x27;s vocabulary, and the same concentration showed up in the fine-tuned transformers I tried. That changes what I would ask of a team shipping a classifier. Deduplicate your splits and report the near-duplicate rate that remains. Report a shortcut score next to accuracy, so readers can see how much of the number comes from a few words. And if you claim the model generalizes, show at least one cross-dataset transfer cell, not only in-dataset performance. If a venue were to require just one, I would pick the near-duplicate rate, since it depends on the split alone and not on a model choice.</p>
+<p>I packaged the audit as abuse-audit, a single command that takes any dataset CSV and prints the same report card: duplicates, leakage and its effect on F1, and the 50-token shortcut score with its top tokens. The results come out of the public code with fixed seeds, and a build check confirms the paper&#x27;s key numbers (conflict rates, shortcut scores, leakage, transfer gap) match the result files.</p>
+<h2>What the paper does not show</h2>
+<p>The strict conflict evidence is thin. At the strict cutoff there are 18 clean shared items and 10 in conflict; the nine conflicting links come down to six distinct texts, one phrase accounts for four of them, and the 95% interval on the 55.6% runs from 33.3 to 77.8. I also cannot separate definition from distribution in the transfer gap, because these corpora differ in platform, sampling, topic and time as well as in labeling rules. The shared texts are under 0.2% of the unique items, too few to explain the gap on their own, so I read them as a window onto definitional disagreement rather than its measured cause. The transformer checks are base-size encoders fine-tuned for three epochs; I did not test the very large models at the top of current leaderboards, or instruction-tuned LLMs used as classifiers. And the study covers English only, with a binary label. Those are the next places I want the tool to run.</p>
+  <h2>Cite this paper</h2>
+  <pre class="cite-pre">@inproceedings{patel2026fifty,
+  title     = {Fifty Tokens of Signal: A Cross-Dataset Audit of Overlap, Shortcuts, and Label Divergence in Online-Abuse Benchmarks},
+  author    = {Patel, Dhruv},
+  booktitle = {Proceedings of the 10th Workshop on Online Abuse and Harms (WOAH 2026)},
+  year      = {2026}
+}</pre>
+  </div>
+  <div class="article-footer"><a href="../#writing"><span aria-hidden="true">&larr;</span> All writing</a><a href="../#research">The research <span aria-hidden="true">&rarr;</span></a></div>
+</article>
+</main>
+</body>
+</html>
