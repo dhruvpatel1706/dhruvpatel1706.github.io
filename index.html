@@ -333,6 +333,13 @@
   <div class="metrics"><div class="metric"><b>12/12</b>safeguards removed one at a time, and a test failed every time</div><div class="metric"><b>3.8 ms</b>median time to approve a break and post it to the book (one laptop)</div></div>
   <div class="chips"><span class="chip">Python</span><span class="chip">FastAPI</span><span class="chip">PostgreSQL</span><span class="chip">Docker</span></div>
   <div class="repo-links"><a href="https://github.com/dhruvpatel1706/recon-break-review" target="_blank" rel="noopener">Repository<span class="sr-only"> for recon-break-review</span> <span aria-hidden="true">&#8599;</span></a><a href="https://github.com/dhruvpatel1706/recon-break-review/blob/main/docs/walkthrough.md" target="_blank" rel="noopener">Walkthrough<span class="sr-only"> for recon-break-review</span> <span aria-hidden="true">&#8599;</span></a></div>
+</article><article class="repo reveal" data-cat="backend-systems">
+  <div class="repo-top"><span>Backend systems</span><span></span></div>
+  <h3><small>feedcheck</small>Which incremental loads quietly lose rows</h3>
+  <p>A seeded SQLite source replays what breaks incremental loads: hard deletes, updates that leave updated_at alone, late and same-second commits, an outage, a frozen export, out-of-order delivery. Seven loaders copy it into a Delta Lake table with MERGE, and every episode is scored against ground truth. A checksum compare with bisection fixed every episode while transferring 19.5% of the rows a full compare moves, though the source still reads every row.</p>
+  <div class="metrics"><div class="metric"><b>100/180</b>episodes that watermark-only loading (&gt;) ended with wrong rows, 9 scenarios x 20 seeds on Delta</div><div class="metric"><b>0/180</b>for the full compare, the checksum compare and sequence-guarded CDC, each</div></div>
+  <div class="chips"><span class="chip">Python</span><span class="chip">Delta Lake</span><span class="chip">SQLite</span></div>
+  <div class="repo-links"><a href="https://github.com/dhruvpatel1706/feedcheck" target="_blank" rel="noopener">Repository<span class="sr-only"> for feedcheck</span> <span aria-hidden="true">&#8599;</span></a><a href="https://github.com/dhruvpatel1706/feedcheck/blob/main/results/full/summary.md" target="_blank" rel="noopener">Full results<span class="sr-only"> for feedcheck</span> <span aria-hidden="true">&#8599;</span></a></div>
 </article><article class="repo reveal" data-cat="safety-evals">
   <div class="repo-top"><span>Safety &amp; evals</span><span></span></div>
   <h3><small>gira-live</small>Re-running my own paper, with the planner matched</h3>
