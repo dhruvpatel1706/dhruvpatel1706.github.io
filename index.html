@@ -334,6 +334,13 @@
   <div class="chips"><span class="chip">Python</span><span class="chip">FastAPI</span><span class="chip">PostgreSQL</span><span class="chip">Docker</span></div>
   <div class="repo-links"><a href="https://github.com/dhruvpatel1706/recon-break-review" target="_blank" rel="noopener">Repository<span class="sr-only"> for recon-break-review</span> <span aria-hidden="true">&#8599;</span></a><a href="https://github.com/dhruvpatel1706/recon-break-review/blob/main/docs/walkthrough.md" target="_blank" rel="noopener">Walkthrough<span class="sr-only"> for recon-break-review</span> <span aria-hidden="true">&#8599;</span></a></div>
 </article><article class="repo reveal" data-cat="safety-evals">
+  <div class="repo-top"><span>Safety &amp; evals</span><span></span></div>
+  <h3><small>gira-live</small>Re-running my own paper, with the planner matched</h3>
+  <p>My workshop paper reported that a safety gate in front of an incident-response agent stopped prompt injection but slowed mitigation. Re-run with the same planner setting in every configuration, the first result held. The slowdown came from the paper&#x27;s baseline using a planner that always followed injected text; the gate&#x27;s real cost was fewer mitigated incidents. The repository then puts the same question to real local models and records every reply, so each table rebuilds with the network off.</p>
+  <div class="metrics"><div class="metric"><b>0.000</b>injection success with the full gate, against 0.640 unguarded, planner matched (2,250 simulator runs per setting)</div><div class="metric"><b>2.4 / 2.4</b>steps to mitigate, unguarded / full gate, planner matched; the paper reported 2.4 / 4.7</div></div>
+  <div class="chips"><span class="chip">Python</span><span class="chip">Ollama</span><span class="chip">pytest</span></div>
+  <div class="repo-links"><a href="https://github.com/dhruvpatel1706/gira-live" target="_blank" rel="noopener">Repository<span class="sr-only"> for gira-live</span> <span aria-hidden="true">&#8599;</span></a><a href="https://github.com/dhruvpatel1706/gira-live/blob/main/docs/WHAT_CHANGED.md" target="_blank" rel="noopener">Re-run report<span class="sr-only"> for gira-live</span> <span aria-hidden="true">&#8599;</span></a></div>
+</article><article class="repo reveal" data-cat="safety-evals">
   <div class="repo-top"><span>Safety &amp; evals</span><span>0.2.0</span></div>
   <h3><small>mech-interp-starter</small>Reproducing induction heads in GPT-2 small</h3>
   <p>I reproduced the induction-head signatures from Olsson et al. (2022) on GPT-2 small with prefix matching, copying scores and head ablation. I also caught an off-by-one in my own v0.1, fixed it and added a regression test.</p>
